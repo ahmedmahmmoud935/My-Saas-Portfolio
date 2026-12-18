@@ -113,6 +113,15 @@ export default buildConfig({
         'site-settings': { isGlobal: true },
       },
       tenantsSlug: 'tenants',
+      /* Which portfolios an account belongs to is the owner's to set. Left
+         open, a client could PATCH their own user and add any other client's
+         tenant — and with it read and write that client's whole site. */
+      tenantsArrayField: {
+        arrayFieldAccess: {
+          create: ({ req }) => Boolean(req.user?.isOwner),
+          update: ({ req }) => Boolean(req.user?.isOwner),
+        },
+      },
       // Owners can operate across every tenant.
       userHasAccessToAllTenants: (user) => Boolean(user?.isOwner),
     }),

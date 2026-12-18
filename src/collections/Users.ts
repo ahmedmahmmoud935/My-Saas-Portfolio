@@ -15,6 +15,12 @@ export const Users: CollectionConfig = {
      client who signed in after lunch found their saves refused by the
      evening. A dashboard you work in for an afternoon keeps you signed in for
      a month; five wrong passwords lock the account for fifteen minutes. */
+  /* Accounts are made by the owner (createClient, server-side). Without this
+     the default let any signed-in client POST /api/users — and, with isOwner
+     open on create, make themselves a platform owner. */
+  access: {
+    create: ({ req }) => Boolean(req.user?.isOwner),
+  },
   auth: {
     tokenExpiration: 60 * 60 * 24 * 30,
     maxLoginAttempts: 5,
@@ -59,6 +65,7 @@ export const Users: CollectionConfig = {
         description: 'Owner can manage every tenant. Regular clients are scoped to their own tenant.',
       },
       access: {
+        create: ({ req }) => Boolean(req.user?.isOwner),
         update: ({ req }) => Boolean(req.user?.isOwner),
       },
     },

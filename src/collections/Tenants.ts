@@ -19,6 +19,10 @@ export const Tenants: CollectionConfig = {
     // by the multi-tenant plugin). Tightened in Phase 3/4.
     create: ({ req }) => Boolean(req.user?.isOwner),
     delete: ({ req }) => Boolean(req.user?.isOwner),
+    /* Quota, domain, username and suspension are the owner's to set (with the
+       checks in owner-actions). A client editing their own row through
+       /api/tenants raised their storage limit or claimed any domain. */
+    update: ({ req }) => Boolean(req.user?.isOwner),
   },
   fields: [
     {
