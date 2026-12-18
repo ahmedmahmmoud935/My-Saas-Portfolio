@@ -7,6 +7,7 @@ import { sendActivation } from './activation'
 import { recordSlugRedirect } from './record-redirect'
 import { cleanSlug, slugProblem } from './slug-rules'
 import { seedStarter } from './starter'
+import { applyTemplateDesign, restoreDesignBackup } from './design-clone'
 import { isStarterField, type StarterField } from './starter-fields'
 
 /**
@@ -199,6 +200,33 @@ export async function deleteClient(tenantId: number) {
   }
   await ctx.payload.delete({ collection: 'tenants', id: tenantId })
   return { ok: true }
+}
+
+/**
+ * Give a client the owner's page design — colours, fonts, layouts, shapes,
+ * backgrounds and the section order — keeping all their words, images and
+ * projects, and which sections they show or hide. Their previous design is
+ * saved first; restoreClientDesign puts it back.
+ */
+export async function applyOwnerDesign(tenantId: number) {
+  const ctx = await ownerCtx()
+  try {
+    return await applyTemplateDesign(ctx.payload, ctx.tenantId, tenantId)
+  } catch (e) {
+    console.error('[applyOwnerDesign]', e)
+    return { ok: false as const, code: 'failed' as const }
+  }
+}
+
+/** Put back the design a client had before the last applyOwnerDesign. */
+export async function restoreClientDesign(tenantId: number) {
+  const ctx = await ownerCtx()
+  try {
+    return await restoreDesignBackup(ctx.payload, tenantId)
+  } catch (e) {
+    console.error('[restoreClientDesign]', e)
+    return { ok: false as const, code: 'failed' as const }
+  }
 }
 
 export async function setClientPassword(userId: number, password: string) {

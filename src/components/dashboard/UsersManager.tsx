@@ -5,7 +5,7 @@ import { tenantUrl } from '@/lib/tenant-url'
 import { cleanSlug, slugProblem, slugProblemText } from '@/lib/slug-rules'
 import { useRouter } from 'next/navigation'
 import PageHeader from './PageHeader'
-import { createClient, updateTenant, resendActivation, setSuspended, deleteClient, setClientEmail } from '@/lib/owner-actions'
+import { createClient, updateTenant, resendActivation, setSuspended, deleteClient, setClientEmail, applyOwnerDesign, restoreClientDesign } from '@/lib/owner-actions'
 import { useDashLang } from './DashLang'
 import { DEFAULT_STORAGE_MB } from '@/lib/quota'
 import { STARTER_FIELDS, type StarterField } from '@/lib/starter-fields'
@@ -195,6 +195,32 @@ export default function UsersManager({ clients }: { clients: Client[] }) {
     await setSuspended(c.id, on)
     router.refresh()
   }
+  async function giveMyDesign(c: Client) {
+    if (
+      !confirm(
+        `${t('تطبيق تصميم صفحتك على', 'Give your page design to')} «${c.name}»؟\n${t(
+          'الألوان والخطوط والأشكال والخلفيات وترتيب الأقسام هتبقى زي صفحتك. كلامه وصوره ومشاريعه، والأقسام اللي مظهرها أو مخفيها، هتفضل زي ما هي. تصميمه الحالي هيتحفظ وتقدر ترجّعه.',
+          'Colours, fonts, shapes, backgrounds and the section order will match your page. Their words, images and projects, and which sections they show or hide, stay as they are. Their current design is saved and can be put back.',
+        )}`,
+      )
+    )
+      return
+    const r = await applyOwnerDesign(c.id).catch(() => null)
+    alert(r?.ok ? t('تم تطبيق تصميمك ✓', 'Your design is applied ✓') : t('ماتطبقش — جرّب تاني.', 'It was not applied — try again.'))
+    router.refresh()
+  }
+  async function undoMyDesign(c: Client) {
+    if (!confirm(`${t('ترجيع تصميم', 'Put back the previous design of')} «${c.name}» ${t('اللي كان قبل آخر تطبيق؟', 'from before the last apply?')}`)) return
+    const r = await restoreClientDesign(c.id).catch(() => null)
+    alert(
+      r?.ok
+        ? t('رجع تصميمه القديم ✓', 'Their previous design is back ✓')
+        : r && r.code === 'no-backup'
+          ? t('مفيش تصميم قديم محفوظ للعميل ده.', 'There is no saved design for this client.')
+          : t('ماترجعش — جرّب تاني.', 'It was not put back — try again.'),
+    )
+    router.refresh()
+  }
   async function removeClient(c: Client) {
     if (!confirm(`${t('حذف العميل نهائيًا', 'Permanently delete')} «${c.name}»؟\n${t('هيتحذف كل مشاريعه وصوره وحسابه — مفيش رجوع.', 'All their projects, media and account will be deleted — irreversible.')}`)) return
     if (prompt(t('اكتب اسم المستخدم للتأكيد:', 'Type the username to confirm:')) !== c.slug) {
@@ -217,7 +243,7 @@ export default function UsersManager({ clients }: { clients: Client[] }) {
 
       <div className="proj-manage-grid" style={{ gridTemplateColumns: '1fr' }}>
         {clients.map((c) => (
-          <ClientRow key={c.id} c={c} onSaveQuota={saveQuota} onPassword={() => resendLink(c)} onSuspend={() => toggleSuspend(c)} onDelete={() => removeClient(c)} />
+          <ClientRow key={c.id} c={c} onSaveQuota={saveQuota} onPassword={() => resendLink(c)} onSuspend={() => toggleSuspend(c)} onDelete={() => removeClient(c)} onGiveDesign={() => giveMyDesign(c)} onUndoDesign={() => undoMyDesign(c)} />
         ))}
       </div>
 
@@ -254,8 +280,8 @@ export default function UsersManager({ clients }: { clients: Client[] }) {
               </div>
               <p className="lbl" style={{ color: 'var(--sub)', marginTop: 4 }}>
                 {t(
-                  'موقعه هيفتح بنصوص جاهزة لمجاله (عربي وإنجليزي): المقدمة، نبذة، خدمات، مهارات، وأدوات — وهو يعدّلها. من غير آراء أو أرقام أو مشاريع وهمية.',
-                  'Their site opens with ready texts for their field, in both languages — intro, about, services, skills and tools — for them to rewrite. No invented reviews, numbers or projects.',
+                  'موقعه هيفتح بتصميم صفحتك، ونصوص جاهزة لمجاله (عربي وإنجليزي)، ومشاريع وصور وآراء تجريبية واضح إنها مؤقتة — وهو يعدّلها أو يمسحها.',
+                  'Their site opens in your page design, with ready texts for their field in both languages and clearly placeholder projects, images and reviews — for them to rewrite or remove.',
                 )}
               </p>
               <label className="lbl">{t('حد التخزين (MB)', 'Storage limit (MB)')}</label>
@@ -278,12 +304,16 @@ function ClientRow({
   onPassword,
   onSuspend,
   onDelete,
+  onGiveDesign,
+  onUndoDesign,
 }: {
   c: Client
   onSaveQuota: (c: Client, limit: number, domain: string, slug: string, email: string) => void
   onPassword: () => void
   onSuspend: () => void
   onDelete: () => void
+  onGiveDesign: () => void
+  onUndoDesign: () => void
 }) {
   const [limit, setLimit] = useState(c.storageLimitMb)
   const { t } = useDashLang()
@@ -343,6 +373,12 @@ function ClientRow({
       <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
         <button className="btn btn-primary" onClick={() => onSaveQuota(c, limit, domain, slug, email)}>{t('💾 حفظ', '💾 Save')}</button>
         <button className="btn btn-ghost" onClick={onPassword} disabled={!c.userId}>{t('📧 إرسال رابط كلمة السر', '📧 Send password link')}</button>
+        {!c.self && (
+          <>
+            <button className="btn btn-ghost" onClick={onGiveDesign}>{t('🎨 طبّق تصميمي', '🎨 Give my design')}</button>
+            <button className="btn btn-ghost" onClick={onUndoDesign}>{t('↩ رجّع تصميمه القديم', '↩ Put back their design')}</button>
+          </>
+        )}
         <button className="btn btn-ghost" onClick={onSuspend}>{c.suspended ? t('▶ تفعيل', '▶ Enable') : t('⏸ تعطيل', '⏸ Suspend')}</button>
         <button className="btn btn-danger" onClick={onDelete} style={{ marginInlineStart: 'auto' }}>{t('🗑 حذف', '🗑 Delete')}</button>
       </div>
