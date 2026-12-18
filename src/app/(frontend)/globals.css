@@ -967,6 +967,11 @@ html[data-theme='light'] .card.has-bg .ic {
 }
 .detail-grid img {
   aspect-ratio: 4 / 5;
+  /* The markup carries the stored width and height (to hold the place while
+     it loads). Without this the height stayed at that pixel value — 1440 for a
+     1920×1440 picture — so each tile was a narrow strip cropped from the
+     middle, the picture zoomed far past its own size. */
+  height: auto;
   object-fit: cover;
 }
 .stack {
