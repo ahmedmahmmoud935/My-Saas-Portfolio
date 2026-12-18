@@ -2,7 +2,7 @@ import React from 'react'
 import { notFound } from 'next/navigation'
 import type { Metadata, Viewport } from 'next'
 import { getPortfolio, mediaUrl } from '@/lib/portfolio'
-import { alternatesFor, absoluteUrl, langQuery, pageLocale, personJsonLd, plainText } from '@/lib/seo'
+import { alternatesFor, absoluteUrl, langQuery, pageLocale, personJsonLd, plainText, jsonLdScript } from '@/lib/seo'
 import { portfolioName, portfolioTitle } from '@/lib/title'
 import Analytics from '@/components/portfolio/Analytics'
 import StudioPortfolio from '@/components/studio/StudioPortfolio'
@@ -121,7 +121,7 @@ export default async function PortfolioPage({ params, searchParams }: Params) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdScript(
             personJsonLd({
               name: content.hero?.name || tenant.name,
               jobTitle: content.hero?.title || null,

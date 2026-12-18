@@ -17,7 +17,7 @@ import { tenantUrl } from '@/lib/tenant-url'
 import { resolveLandingOrder } from '@/lib/landing-order'
 import ContactFabs from '@/components/portfolio/ContactFabs'
 import { DASH_RATIOS } from '@/lib/landing-copy'
-import { platformLocale } from '@/lib/seo'
+import { platformLocale, jsonLdScript } from '@/lib/seo'
 import './landing.css'
 import './landing-reference.css'
 import { landingSections, LandingMobileTrial } from '@/components/portfolio/LandingSections'
@@ -502,7 +502,7 @@ export default async function HomePage({ searchParams }: Params) {
       lang={locale}
     >
       {/* eslint-disable-next-line react/no-danger */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(faqJsonLd) }} />
 
       <a className="skip" href="#main">{c.design.skipLabel}</a>
       {!isPreview && <Analytics id={tools?.analyticsId} />}

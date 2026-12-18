@@ -7,7 +7,7 @@ import type { Metadata } from 'next'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { getPortfolio, mediaUrl } from '@/lib/portfolio'
-import { alternatesFor, langQuery, pageLocale, plainText } from '@/lib/seo'
+import { alternatesFor, langQuery, pageLocale, plainText, jsonLdScript } from '@/lib/seo'
 import { isLive, liveWhere } from '@/lib/publish'
 import { readingMinutes } from '@/lib/reading-time'
 import { cleanHtml } from '@/lib/clean-html'
@@ -204,7 +204,7 @@ export default async function ArticlePage({ params, searchParams }: Params) {
   return (
     <StudioShell d={d} base={d.homeHref} hasArticles langHref={`?lang=${locale === 'en' ? 'ar' : 'en'}`}>
       <Analytics id={settings?.seoTools?.analyticsId} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
 
       <article className="st-section">
         <div className="st-shell st-article">

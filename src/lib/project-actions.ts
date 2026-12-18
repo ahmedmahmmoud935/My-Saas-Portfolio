@@ -359,6 +359,9 @@ async function uploadImageSrc(ctx: Ctx, src: string, i: number): Promise<number 
 export async function importFromBehance(token: string) {
   const ctx = await getDashboardContext()
   if (!ctx) throw new Error('unauthorized')
+  /* The same collection holds the owner's design backups for each client
+     (design-clone.ts). Those are not imports, and finishing one deletes it. */
+  if (typeof token !== 'string' || token.startsWith('design-backup:')) return { ok: false, error: 'not-found' as const }
 
   const res = await ctx.payload.find({
     collection: 'imports',

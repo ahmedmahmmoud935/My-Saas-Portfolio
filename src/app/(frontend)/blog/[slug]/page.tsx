@@ -5,7 +5,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { mediaUrl } from '@/lib/portfolio'
 import { livePost, livePosts } from '@/lib/posts'
-import { alternatesFor, absoluteUrl, plainText, platformLocale, platformLangQuery } from '@/lib/seo'
+import { alternatesFor, absoluteUrl, plainText, platformLocale, platformLangQuery, jsonLdScript } from '@/lib/seo'
 import { getLandingChrome, landingTokensCss } from '@/lib/landing-look'
 import { LandingNav, LandingFooter } from '@/components/portfolio/LandingChrome'
 import Analytics from '@/components/portfolio/Analytics'
@@ -117,7 +117,7 @@ export default async function BlogPost({ params, searchParams }: Params) {
       lang={locale}
     >
       {/* eslint-disable-next-line react/no-danger */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
 
       <Analytics id={analyticsId} />
       <LandingNav

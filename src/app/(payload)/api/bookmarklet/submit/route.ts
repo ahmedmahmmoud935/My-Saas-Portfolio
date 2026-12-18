@@ -1,5 +1,6 @@
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { randomUUID } from 'node:crypto'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,7 +63,8 @@ export async function POST(req: Request) {
       return Response.json({ error: 'no content found' }, { status: 400, headers: CORS })
     }
 
-    const token = `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+    // Whoever holds the token turns the import into a project: unguessable.
+    const token = randomUUID()
     const data = {
       title: str(body.title, 200),
       description: str(body.description, 5000),

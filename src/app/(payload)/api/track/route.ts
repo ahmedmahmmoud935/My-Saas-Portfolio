@@ -1,6 +1,7 @@
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { randomUUID } from 'crypto'
+import { allow, clientIp } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +13,11 @@ function deviceFromUA(ua: string): 'mobile' | 'tablet' | 'desktop' {
 
 // Public, fire-and-forget visit tracking. Body: { tenant, page, project? }
 export async function POST(req: Request) {
+  /* Anyone can post here, and every call was a new row: one script could fill
+     the database and every client's statistics with made-up visits. A person
+     browsing opens a page every few seconds at most. Over the limit the visit
+     is simply not counted — the page never waits on this. */
+  if (!allow(`track:${clientIp(req)}`, 120, 10 * 60 * 1000)) return Response.json({ ok: false }, { status: 200 })
   try {
     const body = (await req.json()) as { tenant?: number; page?: string; project?: number }
     if (!body.tenant) return Response.json({ ok: false }, { status: 400 })
@@ -23,7 +29,7 @@ export async function POST(req: Request) {
 
     // Stable visitor id via cookie.
     const cookie = req.headers.get('cookie') || ''
-    let vid = /(?:^|;\s*)vid=([^;]+)/.exec(cookie)?.[1]
+    let vid = /(?:^|;\s*)vid=([A-Za-z0-9-]{8,64})(?:;|$)/.exec(cookie)?.[1]
     let setCookie = false
     if (!vid) {
       vid = randomUUID()
@@ -35,11 +41,11 @@ export async function POST(req: Request) {
       collection: 'visits',
       data: {
         tenant: body.tenant,
-        page: body.page || 'home',
+        page: String(body.page || 'home').slice(0, 100),
         project: body.project ?? null,
         device: deviceFromUA(ua),
         country: country && country !== 'XX' ? country : null,
-        referrer,
+        referrer: referrer ? referrer.slice(0, 500) : null,
         visitorId: vid,
       },
       overrideAccess: true,

@@ -10,7 +10,7 @@ import { getPortfolio, mediaUrl } from '@/lib/portfolio'
 import { altOf } from '@/lib/project-types'
 import { cleanHtml } from '@/lib/clean-html'
 import { isEmbeddablePage, recoverEscapedHtml, splitHtmlDocument } from '@/lib/html-embed'
-import { alternatesFor, absoluteUrl, creativeWorkJsonLd, langQuery, pageLocale, plainText } from '@/lib/seo'
+import { alternatesFor, absoluteUrl, creativeWorkJsonLd, langQuery, pageLocale, plainText, jsonLdScript } from '@/lib/seo'
 import ProjectView, { type Mod, type SerializedProject } from '@/components/project/ProjectView'
 import TrackVisit from '@/components/portfolio/TrackVisit'
 import { resolveVideoUrl } from '@/lib/video'
@@ -312,7 +312,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Params
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdScript(
             creativeWorkJsonLd({
               name: String(project.title ?? ''),
               description:

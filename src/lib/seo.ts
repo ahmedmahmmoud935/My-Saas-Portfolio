@@ -23,6 +23,16 @@ export async function siteOrigin(): Promise<string> {
  * Readable plain text from a plain or HTML string, trimmed to a meta
  * description's length.
  */
+/**
+ * A JSON-LD object as the text of a <script> tag. JSON.stringify leaves "<"
+ * alone, so a name or title containing "</script><script>…" closed the tag and
+ * ran as code on the page — past the HTML cleaner, which never sees this text.
+ * As \u003c it is the same JSON to every parser and cannot end the tag.
+ */
+export function jsonLdScript(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
 export function plainText(v: unknown, max = 160): string | undefined {
   if (typeof v !== 'string' || !v.trim()) return undefined
   const text = v
