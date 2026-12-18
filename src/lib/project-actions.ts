@@ -7,6 +7,7 @@ import type { ProjectInput, ModuleInput, Bi } from './project-types'
 import { biEmpty } from './project-types'
 import type { VideoReport } from './project-types'
 import type { Project } from '../payload-types'
+import { MAX_UPLOAD_MB } from './quota'
 
 type Blocks = NonNullable<Project['modules']>
 
@@ -258,31 +259,77 @@ const MIME_EXT: Record<string, string> = {
   'image/gif': 'gif',
 }
 
+/* The import's image addresses come from the bookmarklet, which anyone can
+   post to — so they are a stranger's input. Only Behance's own image hosts are
+   fetched (never an internal address), only pictures are kept, and a picture
+   is cut off at the upload limit or after 20 seconds. */
+const IMPORT_MAX_BYTES = MAX_UPLOAD_MB.image * 1048576
+const IMPORT_TIMEOUT_MS = 20_000
+
+function isBehanceImageUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && (u.hostname === 'behance.net' || u.hostname.endsWith('.behance.net'))
+  } catch {
+    return false
+  }
+}
+
 function parseDataUrl(src: string): { buf: Buffer; mime: string } | null {
   const m = src.match(/^data:([^;]+);base64,(.*)$/s)
-  if (!m) return null
+  if (!m || !m[1].startsWith('image/')) return null
+  // base64 is 4 characters per 3 bytes.
+  if (m[2].length * 0.75 > IMPORT_MAX_BYTES) return null
   try {
-    return { buf: Buffer.from(m[2], 'base64'), mime: m[1] || 'image/jpeg' }
+    return { buf: Buffer.from(m[2], 'base64'), mime: m[1] }
   } catch {
     return null
   }
 }
 
+/** The body, or null once it passes the byte limit. */
+async function readCapped(r: Response): Promise<Buffer | null> {
+  if (Number(r.headers.get('content-length') || 0) > IMPORT_MAX_BYTES) return null
+  if (!r.body) return null
+  const reader = r.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > IMPORT_MAX_BYTES) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks)
+}
+
 // Behance 403s server-side without a Referer; fall back through resolutions.
 async function fetchBehanceImage(url: string): Promise<{ buf: Buffer; mime: string } | null> {
+  if (!isBehanceImageUrl(url)) return null
   const tries = [
-    url,
-    url.replace('/source/', '/max_3840/'),
-    url.replace('/source/', '/max_1200/'),
-    url.replace('/source/', '/disp/'),
+    ...new Set([
+      url,
+      url.replace('/source/', '/max_3840/'),
+      url.replace('/source/', '/max_1200/'),
+      url.replace('/source/', '/disp/'),
+    ]),
   ]
   for (const u of tries) {
     try {
-      const r = await fetch(u, { headers: { Referer: 'https://www.behance.net/' } })
-      if (r.ok) {
-        const ab = await r.arrayBuffer()
-        return { buf: Buffer.from(ab), mime: r.headers.get('content-type') || 'image/jpeg' }
-      }
+      const r = await fetch(u, {
+        headers: { Referer: 'https://www.behance.net/' },
+        // A redirect could point anywhere, internal addresses included.
+        redirect: 'manual',
+        signal: AbortSignal.timeout(IMPORT_TIMEOUT_MS),
+      })
+      const mime = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+      if (!r.ok || !mime.startsWith('image/')) continue
+      const buf = await readCapped(r)
+      if (buf) return { buf, mime }
     } catch {
       /* try next */
     }
