@@ -94,7 +94,7 @@ export default function StudioWork({
         </div>
         {work.tabs.length > 1 && (
           <div className="st-work-toolbar">
-            <div className="st-type-tabs" role="group" aria-label={ui.typesLabel}>
+            <div className="st-type-tabs" role="group" aria-label={ui.typesLabel} style={{ ['--tabs' as string]: work.tabs.length }}>
               {work.tabs.map((t) => (
                 <button
                   key={t.id}

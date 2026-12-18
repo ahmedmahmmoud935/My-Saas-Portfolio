@@ -102,7 +102,7 @@ html:has(.st-root){scroll-behavior:smooth;scroll-padding-top:100px}
 .st-root .st-work-heading{text-align:center}
 .st-root .st-work-heading .st-section-title{margin:auto}
 .st-root .st-work-toolbar{justify-content:center;margin:30px 0 20px;display:flex}
-.st-root .st-type-tabs{background:var(--surface);border:1px solid var(--line);border-radius:100px;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(100%,620px);padding:6px;display:grid}
+.st-root .st-type-tabs{background:var(--surface);border:1px solid var(--line);border-radius:100px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;width:min(100%,calc(var(--tabs,3)*207px));padding:6px;display:grid}
 .st-root .st-type-tabs button{border-radius:100px;min-height:58px;padding:12px;font-size:18px}
 .st-root .st-type-tabs button.st-active{background:var(--ink);color:var(--bg)}
 .st-root .st-category-filters{flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 40px;display:flex}
