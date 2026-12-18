@@ -71,7 +71,8 @@ export async function createClient(input: {
      work, in both languages, ready to rewrite. Never fatal — a client with an
      empty page is still a client. */
   try {
-    await seedStarter(ctx.payload, tenant.id, isStarterField(input.field) ? input.field : 'general', input.name)
+    // Clone the owner's own portfolio design (ctx.tenantId) into the new client.
+    await seedStarter(ctx.payload, tenant.id, isStarterField(input.field) ? input.field : 'general', input.name, ctx.tenantId)
   } catch (e) {
     console.error('[createClient] starter content failed:', e)
   }

@@ -3,6 +3,7 @@ import { STUDIO_LOOK } from './design-types'
 import type { ContentForm, ExpertiseItem, Loc } from './content-types'
 import { writeContent } from './content-write'
 import type { StarterField } from './starter-fields'
+import { seedDemoAssets, type DemoBrandMedia } from './starter-demo'
 
 /**
  * What a new portfolio starts with, instead of nothing.
@@ -134,10 +135,21 @@ export function starterContent(field: StarterField, name: string): ContentForm {
     hero: { name: L(name, name), title: v.title, desc: v.desc, btn1: L('شوف شغلي', 'See my work'), btn2: L('تواصل معايا', 'Get in touch') },
     about: { title: L('عنّي', 'About me'), text: v.about, tags: v.tags, statValue: '', statLabel: L('', '') },
     expertise: { title: L('خدماتي', 'What I do'), items: v.services.map(([t, d]) => service(t, d)) },
-    // Left empty: an employer or a degree is a fact about a person, not a
-    // starting point. The page leaves both sections out until they are filled.
-    experience: { title: L('الخبرات', 'Experience'), items: [] },
-    education: { title: L('التعليم', 'Education'), items: [] },
+    // Placeholder rows so the layout looks complete — written as a template to
+    // rewrite ("Company name", "Job title"), never a real employer or degree.
+    experience: {
+      title: L('الخبرات', 'Experience'),
+      items: [
+        { company: 'اسم الشركة', role: L('المسمى الوظيفي', 'Job title'), period: '٢٠٢٢ — الآن', description: L('اكتب وصف دورك ومسؤولياتك هنا.', 'Describe your role and responsibilities here.') },
+        { company: 'شركة سابقة', role: L('المسمى الوظيفي', 'Job title'), period: '٢٠٢٠ — ٢٠٢٢', description: L('محطة سابقة في مسيرتك المهنية.', 'An earlier stop in your career.') },
+      ],
+    },
+    education: {
+      title: L('التعليم', 'Education'),
+      items: [
+        { title: L('الدرجة العلمية', 'Degree'), org: L('اسم الجامعة', 'University name'), period: '٢٠١٦ — ٢٠٢٠', description: L('تفاصيل دراستك هنا.', 'Details of your studies here.') },
+      ],
+    },
     skills: { title: L('المهارات', 'Skills'), items: v.skills },
     tools: { title: L('الأدوات', 'Tools'), items: v.tools.map((name) => ({ name, iconId: null, iconUrl: null })) },
     projects: { title: L('أعمالي', 'My work'), subtitle: v.projectsSub },
@@ -172,24 +184,151 @@ export function starterContent(field: StarterField, name: string): ContentForm {
   }
 }
 
+type AnyRec = Record<string, unknown>
+
 /**
- * Give a new portfolio its starting texts. The settings document is created
- * here if it does not exist yet — a brand-new tenant has none.
+ * A design-only snapshot of a template portfolio's settings: the look, the
+ * layout and the section order — never its content, its personal images, or
+ * its SEO/social identity. Array rows drop their source ids so Payload makes
+ * fresh ones, and localized labels are dropped (they fall back to the
+ * section's own name), so this writes in a single pass.
  */
-export async function seedStarter(payload: Payload, tenantId: number, field: StarterField, name: string) {
+function pickDesign(s: AnyRec): AnyRec {
+  const grp = (k: string) => (s[k] && typeof s[k] === 'object' ? { ...(s[k] as AnyRec) } : undefined)
+  const arr = (k: string) => (Array.isArray(s[k]) ? (s[k] as AnyRec[]) : [])
+  const out: AnyRec = {}
+  const set = (k: string, v: unknown) => {
+    if (v !== undefined) out[k] = v
+  }
+
+  set('colors', grp('colors'))
+  set('style', grp('style'))
+  if (s.themeConfig && typeof s.themeConfig === 'object') {
+    const tc = s.themeConfig as AnyRec
+    out.themeConfig = {
+      components: tc.components && typeof tc.components === 'object' ? { ...(tc.components as AnyRec) } : undefined,
+      tokens: tc.tokens ?? null,
+    }
+  }
+  set('themeOverrides', s.themeOverrides)
+  set('heroCover', grp('heroCover'))
+  set('aboutPhoto', grp('aboutPhoto'))
+  set('gridCols', grp('gridCols'))
+  set('footer', grp('footer'))
+
+  // Categories: plain text (not localized) — copy, drop row ids.
+  if (s.categories && typeof s.categories === 'object') {
+    const cat = s.categories as AnyRec
+    const mapCat = (rows: unknown) =>
+      Array.isArray(rows) ? (rows as AnyRec[]).map((r) => ({ name: r.name, nameAr: r.nameAr, nameEn: r.nameEn })) : []
+    out.categories = { image: mapCat(cat.image), video: mapCat(cat.video) }
+  }
+
+  // Project tabs: visibility + icon, without the localized label.
+  if (s.projTabs && typeof s.projTabs === 'object') {
+    const pt = s.projTabs as AnyRec
+    const tab = (t: unknown) => {
+      const o = (t && typeof t === 'object' ? (t as AnyRec) : {}) as AnyRec
+      return { visible: o.visible, icon: o.icon }
+    }
+    out.projTabs = { designs: tab(pt.designs), reels: tab(pt.reels), videos: tab(pt.videos) }
+  }
+
+  // Navbar + sections: ids, order and visibility — the layout itself.
+  out.navbarLinks = arr('navbarLinks').map((l) => ({ linkId: l.linkId, visible: l.visible }))
+  out.sections = arr('sections').map((x) => ({ sectionId: x.sectionId, order: x.order, visible: x.visible }))
+
+  // Mobile bar: structure without the localized labels.
+  if (s.mobileBar && typeof s.mobileBar === 'object') {
+    const mb = s.mobileBar as AnyRec
+    out.mobileBar = {
+      enabled: mb.enabled,
+      buttons: Array.isArray(mb.buttons)
+        ? (mb.buttons as AnyRec[]).map((b) => ({ pos: b.pos, type: b.type, target: b.target, icon: b.icon }))
+        : [],
+    }
+  }
+
+  // Section backgrounds: colours and placement, not the template's own images.
+  const bg = (b: unknown) => {
+    const o = (b && typeof b === 'object' ? (b as AnyRec) : {}) as AnyRec
+    return { type: o.type, color1: o.color1, color2: o.color2, color3: o.color3, dim: o.dim }
+  }
+  set('background', s.background ? bg(s.background) : undefined)
+  set('backgroundLight', s.backgroundLight ? bg(s.backgroundLight) : undefined)
+  out.sectionBg = arr('sectionBg').map((x) => ({
+    theme: x.theme,
+    section: x.section,
+    mode: x.mode,
+    color: x.color,
+    colorLight: x.colorLight,
+    dim: x.dim,
+    posX: x.posX,
+    posY: x.posY,
+  }))
+
+  // Which social icons show — never the template's own handles.
+  if (s.social && typeof s.social === 'object') {
+    const soc = s.social as AnyRec
+    if (Array.isArray(soc.visible)) out.social = { visible: [...(soc.visible as unknown[])] }
+  }
+  return out
+}
+
+/**
+ * Give a new portfolio its starting look and content. The design is cloned
+ * live from a template portfolio (the owner's own page) so a new client opens
+ * looking like it; the content and images are neutral placeholders the client
+ * rewrites. The settings document is created here — a brand-new tenant has
+ * none.
+ */
+export async function seedStarter(
+  payload: Payload,
+  tenantId: number,
+  field: StarterField,
+  name: string,
+  templateTenantId?: number,
+) {
+  /* Default: the studio look (colours in both themes, fonts, shapes). Replaced
+     by a live clone of the template portfolio's design when one is given. */
+  let design: AnyRec = {
+    colors: { ...STUDIO_LOOK.colors },
+    style: { skin: 'studio', heroGallery: true, fontAr: STUDIO_LOOK.fontAr, fontLatin: STUDIO_LOOK.fontLatin, anim: 'none' },
+    themeConfig: { components: { ...STUDIO_LOOK.components } },
+  }
+  if (templateTenantId && templateTenantId !== tenantId) {
+    try {
+      const src = await payload.find({
+        collection: 'site-settings',
+        where: { tenant: { equals: templateTenantId } },
+        limit: 1,
+        depth: 0,
+      })
+      if (src.docs[0]) design = pickDesign(src.docs[0] as unknown as AnyRec)
+    } catch (e) {
+      console.error('[starter] cloning template design failed, using studio defaults:', e)
+    }
+  }
+
+  /* Demo work + images so the page looks finished from the first visit.
+     Best-effort: a failure here still leaves a styled, text-filled page. */
+  let brand: DemoBrandMedia = { heroCoverId: null, aboutPhotoId: null }
+  try {
+    brand = await seedDemoAssets(payload, tenantId)
+  } catch (e) {
+    console.error('[starter] demo assets failed:', e)
+  }
+
   const found = await payload.find({ collection: 'site-settings', where: { tenant: { equals: tenantId } }, limit: 1, depth: 0 })
-  /* A new portfolio starts in the studio look: its colours in both themes, its
-     fonts and its shapes. */
   const settings =
     found.docs[0] ??
     (await payload.create({
       collection: 'site-settings',
       data: {
         tenant: tenantId,
-        colors: { ...STUDIO_LOOK.colors },
-        // The reference has no entrance motion; the client can turn it on.
-        style: { skin: 'studio', heroGallery: true, fontAr: STUDIO_LOOK.fontAr, fontLatin: STUDIO_LOOK.fontLatin, anim: 'none' },
-        themeConfig: { components: { ...STUDIO_LOOK.components } },
+        siteName: name,
+        ...design,
+        brand: { heroCover: brand.heroCoverId, photo: brand.aboutPhotoId },
       } as never,
     }))
   // The public contact address stays empty — the form delivers to the
