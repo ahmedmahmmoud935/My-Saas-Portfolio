@@ -11,7 +11,12 @@ const PRECACHE = ['/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/o
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()),
+    // One by one: addAll fails the whole install if any file is missing, and on
+    // a portfolio's subdomain the platform's icons are not served.
+    caches
+      .open(CACHE)
+      .then((c) => Promise.allSettled(PRECACHE.map((u) => c.add(u))))
+      .then(() => self.skipWaiting()),
   )
 })
 

@@ -259,5 +259,8 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   // Portfolio paths only — leave dashboard/admin/api/static alone.
-  matcher: ['/((?!api|_next/static|_next/image|admin|dashboard|login|favicon.ico|robots.txt|sitemap.xml).*)'],
+  // sw.js is the platform's own service worker (InstallApp registers it on every
+  // portfolio) and offline.html the page it shows with no connection; rewritten
+  // to /<username>/… both 404'd on every subdomain, so the worker never installed.
+  matcher: ['/((?!api|_next/static|_next/image|admin|dashboard|login|favicon.ico|robots.txt|sitemap.xml|sw.js|offline.html).*)'],
 }

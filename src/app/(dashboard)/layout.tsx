@@ -25,7 +25,9 @@ export default function DashboardRootLayout({ children }: { children: React.Reac
   // Apply saved language/direction + colour mode before paint (avoids a flash).
   const boot = `(function(){try{var l=localStorage.getItem('dash-lang')||'ar';var m=localStorage.getItem('dash-mode')||'dark';var e=document.documentElement;e.setAttribute('lang',l);e.setAttribute('dir',l==='ar'?'rtl':'ltr');e.setAttribute('data-mode',m);}catch(e){}})();`
   return (
-    <html lang="ar" dir="rtl" className={cairo.variable}>
+    // The boot script sets lang/dir/data-mode before React hydrates, so the
+    // attributes differ from the server's on purpose — not a mismatch to report.
+    <html lang="ar" dir="rtl" className={cairo.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
       </head>
