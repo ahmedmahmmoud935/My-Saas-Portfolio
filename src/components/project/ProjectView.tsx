@@ -40,6 +40,8 @@ export type SerializedProject = {
   modules: Mod[]
   /** "صورة" / "image" — numbers a picture nobody described. */
   imageWord?: string
+  /** A video project's own player, framed to its cover's shape. */
+  video?: { kind: 'iframe' | 'file'; url: string; ratio: number } | null
 }
 
 /* ── Before/after slider ─────────────────────────────────────────────── */
@@ -209,8 +211,25 @@ export default function ProjectView({ project, backHref, backLabel }: { project:
         )}
       </div>
 
+      {/* A video project plays here — its page used to show only the cover,
+          one small tile in a three-column grid. */}
+      {project.video && (
+        <div className="mod-wrap">
+          <div
+            className="detail-video"
+            style={{ ['--ar' as string]: project.video.ratio, ['--vw' as string]: project.video.ratio < 1 ? '460px' : '100%' } as React.CSSProperties}
+          >
+            {project.video.kind === 'file' ? (
+              <video src={project.video.url} poster={project.cover ?? undefined} controls playsInline preload="metadata" />
+            ) : (
+              <iframe src={project.video.url} title={project.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
+            )}
+          </div>
+        </div>
+      )}
+
       {/* GRID layout — 3-col gallery */}
-      {project.projectType === 'grid' && (
+      {project.projectType === 'grid' && (project.images.length > 0 || (!project.video && project.cover)) && (
         <div className="mod-wrap">
           <div className="detail-grid">
             {(project.images.length

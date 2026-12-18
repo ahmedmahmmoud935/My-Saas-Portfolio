@@ -13,10 +13,25 @@ import { isEmbeddablePage, recoverEscapedHtml, splitHtmlDocument } from '@/lib/h
 import { alternatesFor, absoluteUrl, creativeWorkJsonLd, langQuery, pageLocale, plainText } from '@/lib/seo'
 import ProjectView, { type Mod, type SerializedProject } from '@/components/project/ProjectView'
 import TrackVisit from '@/components/portfolio/TrackVisit'
+import { resolveVideoUrl } from '@/lib/video'
 
 type Params = {
   params: Promise<{ username: string; id: string }>
   searchParams?: Promise<{ lang?: string }>
+}
+
+/**
+ * A video project's player for its own page: the same link the portfolio's
+ * project window plays, framed to the cover's shape (a reel's cover is tall).
+ * Only http(s) links are played — never a javascript: or data: URL in a frame.
+ */
+function videoOf(project: { mediaType?: string | null; videoUrl?: string | null; videoKind?: string | null; cover?: unknown }): SerializedProject['video'] {
+  if (project.mediaType !== 'video') return null
+  const v = resolveVideoUrl(project.videoUrl)
+  if (!v || !/^https?:\/\//i.test(v.url)) return null
+  const c = project.cover as { width?: number | null; height?: number | null } | null
+  const ratio = c?.width && c?.height ? c.width / c.height : project.videoKind === 'reel' ? 9 / 16 : 16 / 9
+  return { kind: v.kind, url: v.url, ratio }
 }
 
 function serializeModules(modules: unknown[]): Mod[] {
@@ -275,6 +290,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Params
       .filter((p): p is { src: string; w: number | null; h: number | null; alt: string } => !!p),
     modules: serializeModules(project.modules as unknown[]),
     imageWord: locale === 'en' ? 'image' : 'صورة',
+    video: videoOf(project),
   }
 
   const settings = settingsRes.docs[0] ?? null

@@ -974,6 +974,25 @@ html[data-theme='light'] .card.has-bg .ic {
   height: auto;
   object-fit: cover;
 }
+/* A video project's own player, shaped like its cover: a tall reel stays
+   narrow and centred instead of filling the width. */
+.detail-video {
+  width: min(100%, var(--vw, 100%));
+  margin-inline: auto;
+  aspect-ratio: var(--ar, 16 / 9);
+  max-height: 85vh;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: #000;
+}
+.detail-video iframe,
+.detail-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+}
 .stack {
   display: grid;
   gap: 18px;
