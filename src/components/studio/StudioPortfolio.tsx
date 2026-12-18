@@ -92,6 +92,30 @@ export default function StudioPortfolio({ d, page = 'home' }: { d: StudioData; p
     skills: d.skills, contact: d.contact,
   }
   const shown = (id: StudioSection) => !!SHOWN[id]
+
+  /* Sections that sit on a coloured band. Two bands in a row read as one
+     block when their colours are close, so — whatever order the client put
+     the sections in — a band that lands right after another band takes the
+     page's own colour instead. Two pairs are drawn to join (the work band
+     opens a block that "Beyond the image" closes; the team follows the
+     reviews) and keep their colours. A section with its own background set in
+     Design is already set apart, so it never counts as a band. */
+  const BANDS: StudioSection[] = ['work', 'digital', 'reviews', 'team', 'experience', 'contact']
+  const JOINED: Partial<Record<StudioSection, StudioSection>> = { digital: 'work', team: 'reviews' }
+  const flat = new Set<StudioSection>()
+  {
+    let prev: StudioSection | null = null
+    for (const id of d.order.filter(shown)) {
+      const band = BANDS.includes(id) && !d.sectionBg[id]
+      if (band && prev && JOINED[id] !== prev) {
+        flat.add(id)
+        prev = null
+      } else {
+        prev = band ? id : null
+      }
+    }
+  }
+  const tone = (id: StudioSection) => (onHome && flat.has(id) ? 'flat' : undefined)
   // The product the client marked to show large, else the first; the rest smaller.
   const prodList = d.digital?.items ?? []
   const feature = prodList.find((p) => p.featured) ?? prodList[0]
@@ -251,13 +275,13 @@ export default function StudioPortfolio({ d, page = 'home' }: { d: StudioData; p
     ),
     work: (
       <>
-        {d.work && <StudioWork layout={d.layouts.projects} work={d.work} ui={ui} ltr={d.dir === 'ltr'} allHref={d.workHref} />}
+        {d.work && <StudioWork layout={d.layouts.projects} work={d.work} ui={ui} ltr={d.dir === 'ltr'} allHref={d.workHref} band={tone('work')} />}
       </>
     ),
     digital: (
       <>
         {d.digital && (
-          <section className="st-digital-section st-section" id="products">
+          <section className="st-digital-section st-section" id="products" data-band={tone('digital')}>
             <div className="st-shell">
               <div className="st-digital-heading">
                 <div className="st-digital-symbol" aria-hidden="true">
@@ -331,7 +355,7 @@ export default function StudioPortfolio({ d, page = 'home' }: { d: StudioData; p
     reviews: (
       <>
         {d.reviews && (
-          <section className="st-reviews-section st-section" id="testimonials">
+          <section className="st-reviews-section st-section" id="testimonials" data-band={tone('reviews')}>
             <div className="st-shell">
               <div className="st-section-title st-reviews-heading">
                 <h2>{d.reviews.title}</h2>
@@ -413,7 +437,7 @@ export default function StudioPortfolio({ d, page = 'home' }: { d: StudioData; p
     experience: (
       <>
         {d.experience && (
-          <section className="st-experience-section st-section" id="experience" data-layout={d.layouts.exp}>
+          <section className="st-experience-section st-section" id="experience" data-layout={d.layouts.exp} data-band={tone('experience')}>
             <div className="st-shell st-experience-grid">
               <div className="st-section-title">
                 <h2>{d.experience.title}</h2>
@@ -500,7 +524,7 @@ export default function StudioPortfolio({ d, page = 'home' }: { d: StudioData; p
     team: (
       <>
         {d.team && (
-          <section className="st-reviews-section st-section st-team-section" id="team">
+          <section className="st-reviews-section st-section st-team-section" id="team" data-band={tone('team')}>
             <div className="st-shell">
               <div className="st-section-title st-reviews-heading">
                 <h2>{d.team.title}</h2>
@@ -548,7 +572,7 @@ export default function StudioPortfolio({ d, page = 'home' }: { d: StudioData; p
     contact: (
       <>
         {d.contact && (
-          <section className="st-contact-section st-section" id="contact" data-layout={d.layouts.contact}>
+          <section className="st-contact-section st-section" id="contact" data-layout={d.layouts.contact} data-band={tone('contact')}>
             <div className="st-shell st-contact-grid">
               <div className="st-contact-copy">
                 <h2>

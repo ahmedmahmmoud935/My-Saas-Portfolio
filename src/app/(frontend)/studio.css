@@ -996,3 +996,12 @@ html:not([data-theme=dark]) .st-root .pf-sec-dim{background:#fff}
   .st-root .st-digital-pair{display:flex;flex-wrap:wrap}
   .st-root .st-digital-pair>.st-digital-project{flex:1 1 calc((100% - 48px) / 3);min-width:0}
 }
+
+/* A band that follows another band takes the page's colour (set in
+   StudioPortfolio), so neighbouring bands never melt into one whatever the
+   section order. Cards that sat on the page's colour move to the surface. */
+.st-root section[data-band=flat]{background:transparent}
+.st-root .st-digital-section[data-band=flat] :is(.st-digital-feature,.st-digital-project){background:var(--surface)}
+.st-root .st-contact-section[data-band=flat] .st-contact-form{background:var(--surface)}
+.st-root .st-contact-section[data-band=flat] .st-contact-form :is(input,select,textarea){background-color:var(--bg)}
+.st-root .st-experience-section[data-band=flat] .st-timeline-dot{border-color:var(--bg)}

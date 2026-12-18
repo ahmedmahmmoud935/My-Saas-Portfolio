@@ -17,6 +17,7 @@ export default function StudioWork({
   ui,
   ltr,
   allHref,
+  band,
 }: {
   layout: StudioData['layouts']['projects']
   work: NonNullable<StudioData['work']>
@@ -24,6 +25,8 @@ export default function StudioWork({
   ltr: boolean
   /** On the home page: two rows only, and a button to every project here. */
   allHref?: string
+  /** 'flat' when it follows another band and takes the page's colour. */
+  band?: 'flat'
 }) {
   const [type, setType] = useState<WorkType>(work.tabs[0]?.id ?? 'designs')
   const [cat, setCat] = useState('all')
@@ -83,7 +86,7 @@ export default function StudioWork({
   }
 
   return (
-    <section className="st-work-section st-section" id="projects">
+    <section className="st-work-section st-section" id="projects" data-band={band}>
       <div className="st-shell">
         <div className="st-highlights"><StoryHighlights stories={work.highlights} /></div>
         <div className="st-work-heading">
